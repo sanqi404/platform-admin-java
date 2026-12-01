@@ -1,0 +1,120 @@
+# 前后端 + 中间件一键启动：docker compose up -d --build
+# 变量集中在同目录 .env（参考 .env.example），数据落在 ./deploy 下，容器重建不丢。
+name: platform-admin
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: pa-mysql
+    # utf8mb4 与 binlog 打开：前者避免中文乱码，后者是误删后按时间点恢复的前提
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --innodb-flush-log-at-trx-commit=1
+      - --sync-binlog=1
+      - --log-bin=mysql-bin
+      - --binlog-expire-logs-seconds=604800
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root@123456}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-platform_admin}
+      MYSQL_USER: ${MYSQL_USER:-platform}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-platform@123456}
+      TZ: Asia/Shanghai
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - ./deploy/mysql/data:/var/lib/mysql
+      # 仅在数据目录为空时执行，顺序按文件名：建表 → 初始化数据
+      - ./backend/sql/mysql/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./backend/sql/mysql/02_seed.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    restart: unless-stopped
+    networks: [pa-net]
+
+  redis:
+    image: redis:7-alpine
+    container_name: pa-redis
+    # 每写一次追加一次，最多丢 1 秒；token 黑名单与权限缓存在重启后仍可用
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    environment:
+      TZ: Asia/Shanghai
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - ./deploy/redis/data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    networks: [pa-net]
+
+  backend:
+    build:
+      context: ./backend
+    image: platform-admin/backend:1.0.0
+    container_name: pa-backend
+    environment:
+      APP_ENV: prod
+      SERVER_PORT: 8000
+      TZ: Asia/Shanghai
+      # 容器内走服务名，不受宿主机端口映射影响
+      DB_URL: "jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-platform_admin}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false&rewriteBatchedStatements=true"
+      DB_DRIVER: com.mysql.cj.jdbc.Driver
+      DB_USERNAME: ${MYSQL_USER:-platform}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-platform@123456}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-30}
+      REDIS_URL: redis://redis:6379/0
+      LOG_PATH: /app/logs
+      # 生产环境 run.sh 与容器都会校验该值，必须显式提供
+      APP_SECRET_KEY: ${APP_SECRET_KEY:?请先在 .env 中设置 APP_SECRET_KEY（可用 openssl rand -base64 48 生成）}
+      ENC_KEY: ${ENC_KEY:-}
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    volumes:
+      - ./deploy/backend/logs:/app/logs
+      - ./deploy/backend/data:/app/data
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      # JRE 镜像没有 curl，用 bash 的 /dev/tcp 探测端口是否在监听
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8000' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    restart: unless-stopped
+    networks: [pa-net]
+
+  frontend:
+    build:
+      context: ./frontend
+    image: platform-admin/frontend:1.0.0
+    container_name: pa-frontend
+    environment:
+      TZ: Asia/Shanghai
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks: [pa-net]
+
+networks:
+  pa-net:
+    driver: bridge

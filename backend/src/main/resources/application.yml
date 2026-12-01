@@ -1,0 +1,50 @@
+server:
+  port: ${SERVER_PORT:8000}
+  shutdown: graceful
+
+spring:
+  application:
+    name: platform-admin
+  profiles:
+    active: ${APP_PROFILE:dev}
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+    default-property-inclusion: always
+    time-zone: Asia/Shanghai
+    date-format: yyyy-MM-dd'T'HH:mm:ss
+    serialization:
+      write-dates-as-timestamps: false
+      fail-on-empty-beans: false
+    deserialization:
+      accept-single-value-as-array: true
+      fail-on-unknown-properties: false
+  mvc:
+    throw-exception-if-no-handler-found: true
+  web:
+    resources:
+      add-mappings: false
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+      logic-delete-field: null
+
+app:
+  name: 管理平台
+  api-prefix: /api/v1
+  # 首次启动初始化账号，生产环境请改用 ENC(...) 或环境变量注入
+  init-tenant-code: ${INIT_TENANT_CODE:platform}
+  init-admin-username: ${INIT_ADMIN_USERNAME:admin}
+  init-admin-password: ${INIT_ADMIN_PASSWORD:}
+  access-token-expire-minutes: 120
+  refresh-token-expire-days: 7
+  cache-ttl: 180
+  token-blacklist-enabled: true
+  password-min-length: 8
+  login-max-fail: 5
+  login-lock-minutes: 15

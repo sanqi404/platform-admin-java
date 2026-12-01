@@ -1,0 +1,38 @@
+# 生产环境：敏感项一律外置注入，配置文件中不留明文
+# 两种注入方式，任选其一：
+#   1) 环境变量：APP_SECRET_KEY / REDIS_URL / DB_URL / INIT_ADMIN_PASSWORD
+#   2) ENC(...) 密文：把下面各项替换成 ENC(密文)，启动时用 -Dapp.enc.key=<主密钥> 或 APP_ENC_KEY 传入主密钥
+server:
+  port: ${SERVER_PORT:8000}
+
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:sqlite:./data/app.db}
+    driver-class-name: ${DB_DRIVER:org.sqlite.JDBC}
+    username: ${DB_USERNAME:}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:30}
+      minimum-idle: ${DB_POOL_MIN_IDLE:5}
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+
+app:
+  debug: false
+  secret-key: ${APP_SECRET_KEY:}
+  redis-url: ${REDIS_URL:}
+  init-admin-password: ${INIT_ADMIN_PASSWORD:}
+
+logging:
+  level:
+    root: WARN
+    com.platform.admin: INFO
+  file:
+    name: ${LOG_PATH:./logs}/platform-admin.log
+
+# MySQL 示例（开启前先确认驱动与方言，DB_DRIVER 改为 com.mysql.cj.jdbc.Driver）：
+#   url: jdbc:mysql://127.0.0.1:3306/platform_admin?useUnicode=true&characterEncoding=utf8mb4&serverTimezone=Asia/Shanghai
+# PostgreSQL 示例：
+#   url: jdbc:postgresql://127.0.0.1:5432/platform_admin
+#   driver-class-name: org.postgresql.Driver

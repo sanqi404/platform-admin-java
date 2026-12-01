@@ -1,0 +1,10 @@
+target/
+data/
+logs/
+*.log
+*.log.*
+*.audit
+.idea/
+*.iml
+.DS_Store
+README.md

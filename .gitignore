@@ -1,0 +1,16 @@
+target/
+data/
+node_modules/
+dist/
+*.log
+.idea/
+*.iml
+.DS_Store
+
+logs/
+*.log.*
+*.audit
+
+# docker compose 的本地数据目录与密钥文件
+deploy/
+.env

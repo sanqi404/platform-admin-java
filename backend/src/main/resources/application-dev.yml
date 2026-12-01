@@ -1,0 +1,33 @@
+# 开发环境：单机 SQLite，不用外部中间件
+server:
+  # 本地开发端口 8010，生产环境默认 8000
+  port: ${SERVER_PORT:8010}
+
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:sqlite:./data/app.db}
+    driver-class-name: ${DB_DRIVER:org.sqlite.JDBC}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
+
+app:
+  # 前端默认端口 5273（vite.config.ts），白名单需与之一致
+  cors-origins:
+    - http://localhost:5273
+    - http://127.0.0.1:5273
+    - http://localhost:5173
+    - http://127.0.0.1:5173
+  debug: true
+  # 开发密钥，仅限本机调试；生产环境必须改用 application-prod.yml 中的注入方式
+  secret-key: ${APP_SECRET_KEY:dev-only-secret-key-change-before-release}
+  # 留空表示使用进程内缓存；本地起 Redis 后填 redis://127.0.0.1:6379/0 即可切走
+  redis-url: ${REDIS_URL:}
+  # 仅本地开发使用的初始口令；生产环境不加载本文件，改由环境变量或 ENC 密文注入
+  init-admin-password: ${INIT_ADMIN_PASSWORD:Admin@123456}
+
+logging:
+  level:
+    root: INFO
+    com.platform.admin: DEBUG
